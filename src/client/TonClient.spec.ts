@@ -1,4 +1,4 @@
-import { Address, beginCell } from "@ton/core";
+import { Address, beginCell, ComputeError } from "@ton/core";
 import { TonClient } from "./TonClient";
 
 let describeConditional = process.env.TEST_CLIENTS ? describe : describe.skip;
@@ -94,5 +94,53 @@ describeConditional("TonClient", () => {
             createdLt,
         );
         console.log(infoResult);
+    });
+});
+
+describe("TonClient get method exit codes", () => {
+    const testAddress = Address.parse(
+        "EQCD39VS5jcptHL8vMjEXrzGaRcCVYto7HUn4bpAOg8xqB2N",
+    );
+
+    function clientWithExitCode(exitCode: number) {
+        let client = new TonClient({
+            endpoint: "https://example.invalid",
+        });
+        (client as any).api = {
+            callGetMethod: async () => ({
+                gas_used: 0,
+                exit_code: exitCode,
+                stack: [],
+            }),
+        };
+        return client;
+    }
+
+    it("should throw ComputeError with the numeric exit code from runMethod", async () => {
+        let client = clientWithExitCode(11);
+        let error = await client
+            .runMethod(testAddress, "get_method_that_does_not_exist")
+            .catch((e) => e);
+        expect(error).toBeInstanceOf(ComputeError);
+        expect(error.exitCode).toBe(11);
+        expect(error.message).toBe(
+            "Unable to execute get method. Got exit_code: 11",
+        );
+    });
+
+    it("should throw ComputeError with the numeric exit code from provider.get", async () => {
+        let client = clientWithExitCode(37);
+        let provider = client.provider(testAddress);
+        let error = await provider
+            .get("get_method_that_does_not_exist", [])
+            .catch((e) => e);
+        expect(error).toBeInstanceOf(ComputeError);
+        expect(error.exitCode).toBe(37);
+    });
+
+    it("should resolve when the exit code is 0", async () => {
+        let client = clientWithExitCode(0);
+        let result = await client.runMethod(testAddress, "seqno");
+        expect(result.gas_used).toBe(0);
     });
 });
