@@ -13,6 +13,7 @@ import {
     beginCell,
     Cell,
     comment,
+    ComputeError,
     Contract,
     ContractProvider,
     ContractState,
@@ -92,8 +93,9 @@ export class TonClient {
     ): Promise<{ gas_used: number; stack: TupleReader }> {
         let res = await this.api.callGetMethod(address, name, stack);
         if (res.exit_code !== 0) {
-            throw Error(
+            throw new ComputeError(
                 "Unable to execute get method. Got exit_code: " + res.exit_code,
+                res.exit_code,
             );
         }
         return { gas_used: res.gas_used, stack: parseStack(res.stack) };

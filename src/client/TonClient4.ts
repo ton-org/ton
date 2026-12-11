@@ -16,6 +16,7 @@ import {
     beginCell,
     Cell,
     comment,
+    ComputeError,
     Contract,
     ContractProvider,
     ContractState,
@@ -536,7 +537,10 @@ function createProvider(
             }
             let method = await client.runMethod(sq, address, name, args);
             if (method.exitCode !== 0 && method.exitCode !== 1) {
-                throw Error("Exit code: " + method.exitCode);
+                throw new ComputeError(
+                    "Exit code: " + method.exitCode,
+                    method.exitCode,
+                );
             }
             return {
                 stack: new TupleReader(method.result),
