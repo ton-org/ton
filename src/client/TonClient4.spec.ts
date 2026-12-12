@@ -1,4 +1,4 @@
-import { Address, beginCell } from "@ton/core";
+import { Address, beginCell, ComputeError } from "@ton/core";
 import { TonClient } from "./TonClient";
 import { TonClient4 } from "./TonClient4";
 import { backoff } from "../utils/time";
@@ -112,5 +112,43 @@ describeConditional("TonClient", () => {
     it("should run method", async () => {
         let result = await client.runMethod(seqno, testAddress, "seqno");
         console.log(result);
+    });
+});
+
+describe("TonClient4 get method exit codes", () => {
+    const testAddress = Address.parse(
+        "EQBicYUqh1j9Lnqv9ZhECm0XNPaB7_HcwoBb3AJnYYfqB38_",
+    );
+
+    function clientWithExitCode(exitCode: number) {
+        let client = new TonClient4({
+            endpoint: "https://example.invalid",
+        });
+        client.runMethod = async () =>
+            ({
+                exitCode,
+                result: [],
+            }) as any;
+        return client;
+    }
+
+    it("should throw ComputeError with the numeric exit code from provider.get", async () => {
+        let client = clientWithExitCode(11);
+        let provider = client.providerAt(1, testAddress);
+        let error = await provider
+            .get("get_method_that_does_not_exist", [])
+            .catch((e) => e);
+        expect(error).toBeInstanceOf(ComputeError);
+        expect(error.exitCode).toBe(11);
+        expect(error.message).toBe("Exit code: 11");
+    });
+
+    it("should resolve when the exit code is 0 or 1", async () => {
+        for (let exitCode of [0, 1]) {
+            let client = clientWithExitCode(exitCode);
+            let provider = client.providerAt(1, testAddress);
+            let result = await provider.get("seqno", []);
+            expect(result.stack).toBeDefined();
+        }
     });
 });
