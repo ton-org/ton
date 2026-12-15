@@ -411,16 +411,25 @@ export class TonClient {
     }
 }
 
-function parseStackEntry(x: any): any {
+function parseStackEntry(x: any): TupleItem {
     const typeName = x["@type"];
     switch (typeName) {
         case "tvm.list":
         case "tvm.tuple":
-            return x.elements.map(parseStackEntry);
+            if (x.elements.length === 0) {
+                return { type: "null" };
+            }
+            return { type: "tuple", items: x.elements.map(parseStackEntry) };
         case "tvm.cell":
-            return Cell.fromBoc(Buffer.from(x.bytes, "base64"))[0];
+            return {
+                type: "cell",
+                cell: Cell.fromBoc(Buffer.from(x.bytes, "base64"))[0],
+            };
         case "tvm.slice":
-            return Cell.fromBoc(Buffer.from(x.bytes, "base64"))[0];
+            return {
+                type: "slice",
+                cell: Cell.fromBoc(Buffer.from(x.bytes, "base64"))[0],
+            };
         case "tvm.stackEntryCell":
             return parseStackEntry(x.cell);
         case "tvm.stackEntrySlice":
@@ -432,7 +441,7 @@ function parseStackEntry(x: any): any {
         case "tvm.stackEntryNumber":
             return parseStackEntry(x.number);
         case "tvm.numberDecimal":
-            return BigInt(x.number);
+            return { type: "int", value: BigInt(x.number) };
         default:
             throw Error("Unsupported item type: " + typeName);
     }
