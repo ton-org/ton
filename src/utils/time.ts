@@ -15,7 +15,7 @@ export function exponentialBackoffDelay(
     let maxDelayRet =
         minDelay +
         ((maxDelay - minDelay) / maxFailureCount) *
-            Math.max(currentFailureCount, maxFailureCount);
+            Math.min(currentFailureCount, maxFailureCount);
     return Math.round(Math.random() * maxDelayRet);
 }
 
