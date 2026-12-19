@@ -158,3 +158,21 @@ describe("estimateFees", () => {
         expect(fromNano(total)).toBe("0.005551801");
     });
 });
+
+describe("computeGasPrices", () => {
+    it("should round the per-gas price up like td::rshift(..., 16, 1)", () => {
+        const prices = {
+            flatLimit: BigInt(100),
+            flatPrice: BigInt(1000),
+            // 65537 / 65536 = 1.000015... per gas unit past the flat limit,
+            // so one extra gas unit costs 2, not 1.
+            price: BigInt(65537),
+        };
+        expect(computeGasPrices(BigInt(100), prices)).toBe(BigInt(1000));
+        expect(computeGasPrices(BigInt(101), prices)).toBe(BigInt(1002));
+        // Exact multiples of 2^16 are unchanged by rounding up.
+        expect(
+            computeGasPrices(BigInt(101), { ...prices, price: BigInt(65536) }),
+        ).toBe(BigInt(1001));
+    });
+});
