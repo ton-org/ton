@@ -79,9 +79,11 @@ export function computeGasPrices(
         return prices.flatPrice;
     } else {
         //  td::rshift(gas_price256 * (gas_used - cfg.flat_gas_limit), 16, 1) + cfg.flat_gas_price
+        //  The trailing 1 is round-up, matching shr16ceil used for the
+        //  storage and forward fees above.
         return (
             prices.flatPrice +
-            ((prices.price * (gasUsed - prices.flatLimit)) >> 16n)
+            shr16ceil(prices.price * (gasUsed - prices.flatLimit))
         );
     }
 }
