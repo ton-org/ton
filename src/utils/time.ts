@@ -27,14 +27,25 @@ export function delayBreakable(ms: number) {
     // We can cancel delay from outer code
     let promiseResolver: ((value?: any | PromiseLike<any>) => void) | null =
         null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     let resolver = () => {
+        if (timer !== null) {
+            clearTimeout(timer);
+            timer = null;
+        }
         if (promiseResolver) {
-            promiseResolver();
+            const resolve = promiseResolver;
+            promiseResolver = null;
+            resolve();
         }
     };
     let promise = new Promise((resolve) => {
         promiseResolver = resolve;
-        setTimeout(resolve, ms);
+        timer = setTimeout(() => {
+            timer = null;
+            promiseResolver = null;
+            resolve(undefined);
+        }, ms);
     });
     return { promise, resolver };
 }
