@@ -7,6 +7,7 @@
  */
 
 import { HttpApi } from "./api/HttpApi";
+import { TonCache } from "./api/TonCache";
 import { AxiosAdapter } from "axios";
 import {
     Address,
@@ -51,6 +52,12 @@ export type TonClientParameters = {
      * HTTP Adapter for axios
      */
     httpAdapter?: AxiosAdapter;
+
+    /**
+     * Cache for shard and block transaction data. Defaults to an
+     * unbounded in-memory cache.
+     */
+    cache?: TonCache;
 };
 
 export class TonClient {
@@ -66,6 +73,7 @@ export class TonClient {
             timeout: parameters.timeout,
             apiKey: parameters.apiKey,
             adapter: parameters.httpAdapter,
+            cache: parameters.cache,
         });
     }
 
