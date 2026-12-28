@@ -202,6 +202,13 @@ export interface HttpApiParameters {
      * Adapter for Axios
      */
     adapter?: AxiosAdapter;
+
+    /**
+     * Cache for shard and block transaction data. Defaults to an
+     * unbounded in-memory cache; pass a bounded or no-op cache to
+     * limit memory growth in long-running processes.
+     */
+    cache?: TonCache;
 }
 
 interface HttpApiResolvedParameters extends HttpApiParameters {
@@ -227,7 +234,7 @@ export class HttpApi {
 
     constructor(endpoint: string, parameters?: HttpApiParameters) {
         this.endpoint = endpoint;
-        this.cache = new InMemoryCache();
+        this.cache = parameters?.cache ?? new InMemoryCache();
 
         this.parameters = {
             timeout: parameters?.timeout || 30000, // 30 seconds by default
@@ -352,7 +359,13 @@ export class HttpApi {
     }
 
     async getShards(seqno: number) {
-        return await this.shardLoader.load(seqno);
+        try {
+            return await this.shardLoader.load(seqno);
+        } finally {
+            // Only batch/deduplicate in-flight loads; retaining every
+            // settled result grows memory without bound (#201).
+            this.shardLoader.clear(seqno);
+        }
     }
 
     async getBlockTransactions(
@@ -360,11 +373,12 @@ export class HttpApi {
         seqno: number,
         shard: string,
     ) {
-        return await this.shardTransactionsLoader.load({
-            workchain,
-            seqno,
-            shard,
-        });
+        const key = { workchain, seqno, shard };
+        try {
+            return await this.shardTransactionsLoader.load(key);
+        } finally {
+            this.shardTransactionsLoader.clear(key);
+        }
     }
 
     async getTransaction(address: Address, lt: string, hash: string) {
